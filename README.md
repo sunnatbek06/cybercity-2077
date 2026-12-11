@@ -87,7 +87,7 @@ npm run test:e2e
 
 The Playwright suite serves the production build on port 4173. Set `CYBERCITY_CHROME_EXECUTABLE` to use an installed Chrome executable. Tests cover the loading flow, 3D navigation, every lab, storage, fallback, and desktop and mobile layouts. `npm run screenshots` regenerates the desktop gallery. The mobile Playwright project also writes its screenshots to `screenshots/`. See [QA and screenshot index](QA.md).
 
-GitHub Actions checks pull requests and pushes to `main` on Node.js 24. The workflow installs locked dependencies, checks lint and unit tests, then builds the site with TypeScript checking and runs the desktop and mobile-emulation browser tests against the build. [CI workflow](.github/workflows/ci.yml)
+GitHub Actions checks pull requests and pushes to `main` on Node.js 24. It runs lint, unit tests, and the production build with TypeScript checking. The desktop and mobile browser tests run in three groups with Low graphics as the starting preset for software rendering. Failed runs retain browser diagnostics. [CI workflow](.github/workflows/ci.yml)
 
 ## Static deployment
 

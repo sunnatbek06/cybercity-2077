@@ -8,7 +8,7 @@ async function capture(page: Page, name: string) {
 }
 
 test('captures the opening, the city modes, landmarks, lab, and weather from the production build', async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(process.env.CI ? 270_000 : 120_000)
   const errors = watchRuntime(page)
   const release = await holdAsset(page, '**/assets/World-*.js')
   try {

@@ -1,16 +1,23 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const executablePath = process.env.CYBERCITY_CHROME_EXECUTABLE
+const baseURL = 'http://127.0.0.1:4173'
+const ci = Boolean(process.env.CI)
 
 export default defineConfig({
   testDir: './tests/e2e',
-  timeout: 70_000,
+  timeout: ci ? 120_000 : 70_000,
   expect: { timeout: 9000 },
   retries: 0,
+  fullyParallel: ci,
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL,
+    storageState: ci ? {
+      cookies: [],
+      origins: [{ origin: baseURL, localStorage: [{ name: 'cybercity.settings.v1', value: '{"graphics":"low"}' }] }],
+    } : undefined,
     actionTimeout: 9000,
     navigationTimeout: 20000,
     trace: 'retain-on-failure',
@@ -23,8 +30,8 @@ export default defineConfig({
   ],
   webServer: {
     command: 'npm run preview -- --port 4173 --strictPort',
-    url: 'http://127.0.0.1:4173',
-    reuseExistingServer: !process.env.CI,
+    url: baseURL,
+    reuseExistingServer: !ci,
     timeout: 20_000,
   },
 })

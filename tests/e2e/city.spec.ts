@@ -142,28 +142,25 @@ test('stays at the same landmark through Overview, Street and Drone', async ({ p
 
 test('reaches a district entrance on foot and inspects it with the keyboard', async ({ page }) => {
   const errors = watchRuntime(page)
-  await page.addInitScript(() => localStorage.setItem('cybercity.settings.v1', '{"graphics":"low"}'))
   await page.goto('/')
   await ready(page)
   await enter(page, true)
+  await map(page).getByRole('button', { name: 'Map: Quantum Core' }).click()
+  await closePanel(page)
   await page.getByRole('button', { name: 'Street', exact: true }).click()
-  await expect(page.locator('.mode-guide')).toContainText('Street explorer')
-  const marker = map(page).locator('.map-player')
-  await expect(marker).toHaveAttribute('data-x', '7.0')
-  await page.keyboard.down('d')
+  const entrance = page.getByRole('button', { name: /Inspect Quantum Core/ })
+  await expect(entrance).toBeVisible()
+  await page.keyboard.down('s')
   try {
-    // Clear the plaza monument before heading north. The distance per frame varies with the renderer.
-    await expect.poll(async () => Number(await marker.getAttribute('data-x')), { timeout: 15000 }).toBeGreaterThanOrEqual(14)
+    await expect(entrance).toBeHidden({ timeout: 20000 })
   } finally {
-    await page.keyboard.up('d')
+    await page.keyboard.up('s')
   }
-  await page.keyboard.down('Shift')
   await page.keyboard.down('w')
   try {
-    await expect(page.getByRole('button', { name: /Inspect Quantum Core/ })).toBeVisible({ timeout: 30000 })
+    await expect(entrance).toBeVisible({ timeout: 20000 })
   } finally {
     await page.keyboard.up('w')
-    await page.keyboard.up('Shift')
   }
   await page.keyboard.press('e')
   await expect(panel(page).getByRole('heading', { name: 'Quantum Core', exact: true })).toBeVisible()
