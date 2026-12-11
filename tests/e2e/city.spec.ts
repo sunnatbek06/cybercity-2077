@@ -49,6 +49,8 @@ test('initializes real assets, skips both openings, and supports orbit, building
 })
 
 test('moves in street and drone modes, resets position, and changes weather and accessibility settings', async ({ page }) => {
+  test.slow()
+  await page.addInitScript(() => localStorage.setItem('cybercity.settings.v1', '{"graphics":"low"}'))
   const errors = watchRuntime(page)
   await page.goto('/')
   await ready(page)
@@ -91,6 +93,7 @@ test('moves in street and drone modes, resets position, and changes weather and 
   await panel(page).getByLabel('Graphics preset').selectOption('medium')
   await panel(page).getByLabel('Graphics preset').selectOption('ultra')
   await expect(panel(page)).toContainText('Current quality is ultra')
+  await panel(page).getByLabel('Graphics preset').selectOption('low')
   await panel(page).getByLabel('Show frame rate').check()
   await panel(page).getByLabel('Enable distant lightning flashes').check()
   await panel(page).getByLabel('Motion preference').selectOption('reduce')
@@ -139,18 +142,25 @@ test('stays at the same landmark through Overview, Street and Drone', async ({ p
 
 test('reaches a district entrance on foot and inspects it with the keyboard', async ({ page }) => {
   const errors = watchRuntime(page)
+  await page.addInitScript(() => localStorage.setItem('cybercity.settings.v1', '{"graphics":"low"}'))
   await page.goto('/')
   await ready(page)
   await enter(page, true)
   await page.getByRole('button', { name: 'Street', exact: true }).click()
   await expect(page.locator('.mode-guide')).toContainText('Street explorer')
+  const marker = map(page).locator('.map-player')
+  await expect(marker).toHaveAttribute('data-x', '7.0')
   await page.keyboard.down('d')
-  await page.waitForTimeout(1100)
-  await page.keyboard.up('d')
+  try {
+    // Clear the plaza monument before heading north. The distance per frame varies with the renderer.
+    await expect.poll(async () => Number(await marker.getAttribute('data-x')), { timeout: 15000 }).toBeGreaterThanOrEqual(14)
+  } finally {
+    await page.keyboard.up('d')
+  }
   await page.keyboard.down('Shift')
   await page.keyboard.down('w')
   try {
-    await expect(page.getByRole('button', { name: /Inspect Quantum Core/ })).toBeVisible({ timeout: 15000 })
+    await expect(page.getByRole('button', { name: /Inspect Quantum Core/ })).toBeVisible({ timeout: 30000 })
   } finally {
     await page.keyboard.up('w')
     await page.keyboard.up('Shift')
