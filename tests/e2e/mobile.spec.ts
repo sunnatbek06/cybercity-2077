@@ -1,0 +1,81 @@
+import { expect, test } from '@playwright/test'
+import { app, closePanel, dock, map, panel, ready, watchRuntime } from './helpers'
+
+test('supports touch navigation, a guided lab, street controls and both mobile orientations', async ({ page, context }) => {
+  const errors = watchRuntime(page)
+  const fitsViewport = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+  await page.goto('/')
+  await ready(page)
+  expect(await fitsViewport()).toBe(true)
+  await expect(page.getByRole('heading', { name: 'CYBERCITY 2077' })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: 'screenshots/13-mobile-portrait.png', fullPage: true, scale: 'css', animations: 'disabled' })
+  await page.getByRole('button', { name: 'Toggle navigation' }).tap()
+  await page.getByRole('button', { name: 'Districts', exact: true }).tap()
+  await expect(panel(page).getByRole('heading', { name: 'City Directory' })).toBeVisible()
+  await panel(page).getByRole('button', { name: /Open Green Grid/ }).tap()
+  await panel(page).getByRole('button', { name: 'Interactive lab' }).tap()
+  await expect(panel(page).getByRole('slider', { name: /Sunlight/ })).toBeVisible()
+  expect(await fitsViewport()).toBe(true)
+  await closePanel(page)
+
+  await page.getByRole('button', { name: 'Street', exact: true }).tap()
+  await expect(app(page)).toHaveAttribute('data-phase', 'explore')
+  const marker = map(page).locator('.map-player')
+  await expect(marker).toHaveAttribute('data-x', '7.0')
+  const before = await marker.getAttribute('style')
+  const forward = page.getByRole('button', { name: 'Move forward', exact: true })
+  await expect(forward).toBeVisible()
+  const bounds = await forward.boundingBox()
+  expect(bounds).not.toBeNull()
+  const cdp = await context.newCDPSession(page)
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: bounds!.x + bounds!.width / 2, y: bounds!.y + bounds!.height / 2 }],
+  })
+  await page.waitForTimeout(460)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await cdp.detach()
+  await expect.poll(() => marker.getAttribute('style')).not.toBe(before)
+
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.getByRole('button', { name: 'Drone', exact: true }).tap()
+  await expect(page.getByRole('button', { name: 'Ascend', exact: true })).toBeVisible()
+  expect(await fitsViewport()).toBe(true)
+  await page.screenshot({ path: 'screenshots/14-mobile-landscape.png', scale: 'css', animations: 'disabled' })
+  await dock(page).getByRole('button', { name: /Open Skyport/ }).tap()
+  await expect(panel(page).getByRole('heading', { name: 'Skyport', exact: true })).toBeVisible()
+  await closePanel(page)
+  for (const width of [320, 280]) {
+    await page.setViewportSize({ width, height: 640 })
+    expect(await fitsViewport()).toBe(true)
+    const bounds = await page.getByRole('group', { name: 'City controls' }).boundingBox()
+    expect(bounds).not.toBeNull()
+    expect(bounds!.x).toBeGreaterThanOrEqual(0)
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width)
+  }
+  expect(errors).toEqual([])
+})
+
+test('honors a reduced-motion preference before entering', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await ready(page)
+  await expect(app(page)).toHaveAttribute('data-reduced', 'true')
+  await page.getByRole('button', { name: 'Enter city', exact: true }).tap()
+  await expect(app(page)).toHaveAttribute('data-phase', 'explore')
+  await expect(page.getByRole('button', { name: 'Skip cinematic' })).not.toBeVisible()
+})
+
+test('reveals the Roboforge rooftop arm from the lab on a phone', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await ready(page)
+  const roboforge = map(page).getByRole('button', { name: 'Map: Roboforge' })
+  await roboforge.tap()
+  await panel(page).getByRole('button', { name: 'Interactive lab' }).tap()
+  await panel(page).getByRole('button', { name: 'View rooftop arm' }).tap()
+  await expect(panel(page)).not.toBeVisible()
+  await expect(app(page)).toHaveAttribute('data-phase', 'explore')
+  await expect(roboforge).toHaveAttribute('aria-pressed', 'true')
+})

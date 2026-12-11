@@ -1,0 +1,7 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+/cybercity-2077/
+*.zip
+.DS_Store
